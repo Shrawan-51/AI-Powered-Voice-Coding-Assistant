@@ -27,24 +27,25 @@ def main():
                 print("You said:",sst)
             
                 for events in graph_with_mongo.stream({"messages":[{"role":"user","content":sst}]},config,stream_mode="values"):
-                    if "messages" in events:
+                    if "messages" in events and events["messages"]:
                         last_msg = events["messages"][-1]
                         last_msg.pretty_print()
-                    if last_msg.type == "ai":
-                        if isinstance(last_msg.content, list):
-                            parts = []
+                        if last_msg.type == "ai":
+                            if isinstance(last_msg.content, list):
+                                parts = []
 
-                            for item in last_msg.content:
-                                if isinstance(item,dict):
-                                    if item.get("type") == "text":
-                                        parts.append(item.get("text",""))
-                                elif isinstance(item,str):
-                                    parts.append(item)
-                            text = " ".join(parts)
-                        else:
-                            text = str(last_msg.content)
+                                for item in last_msg.content:
+                                    if isinstance(item,dict):
+                                        if item.get("type") == "text":
+                                            parts.append(item.get("text",""))
+                                    elif isinstance(item,str):
+                                        parts.append(item)
+                                text = " ".join(parts)
+                            else:
+                                text = str(last_msg.content)
 
-                        speak(text)
+                            if text.strip():
+                                speak(text)
 
 engine = pyttsx3.init()  # initialize once (important!)
 engine.setProperty('rate', 160)   # speed (default ~200)
@@ -55,6 +56,8 @@ engine.setProperty('voice', voices[1].id)  # try 0 / 1
 def speak(text):
     if not isinstance(text, str):
         text = str(text)
+    if not text.strip():
+        return
 
     engine.say(text)
     engine.runAndWait()

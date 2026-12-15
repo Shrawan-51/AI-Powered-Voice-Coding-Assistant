@@ -90,6 +90,28 @@ tools = [run_command,read_file,write_file]
 llm_with_tool = model.bind_tools(tools=tools)
 
 
+def _sanitize_messages(messages: list) -> list:
+    """Ensure message history starts on a human turn and has no orphaned tool calls."""
+    trimmed = list(messages)
+    while trimmed and getattr(trimmed[0], "type", None) != "human":
+        trimmed.pop(0)
+
+    sanitized = []
+    for i, msg in enumerate(trimmed):
+        msg_type = getattr(msg, "type", None)
+        if msg_type == "ai" and getattr(msg, "tool_calls", None):
+            has_tool_reply = i + 1 < len(trimmed) and getattr(trimmed[i + 1], "type", None) == "tool"
+            if not has_tool_reply:
+                continue
+        elif msg_type == "tool":
+            prev_type = getattr(sanitized[-1], "type", None) if sanitized else None
+            prev_has_calls = prev_type == "ai" and bool(getattr(sanitized[-1], "tool_calls", None))
+            if not (prev_has_calls or prev_type == "tool"):
+                continue
+        sanitized.append(msg)
+    return sanitized
+
+
 def chatnode(state:State):
     systemprompt = SystemMessage(content="""
         You are an AI Coding assistant who takes an input from user and based on available
@@ -108,7 +130,7 @@ def chatnode(state:State):
         DO NOT use Linux commands like mkdir -p,cat <<EOF,touch etc                                    
         Follow these guidelines. 
         """)
-    messages = state["messages"][-8:]
+    messages = _sanitize_messages(state["messages"][-8:])
     try:
         response = llm_with_tool.invoke([systemprompt]+messages)
     except Exception as e:

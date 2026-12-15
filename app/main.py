@@ -1,10 +1,9 @@
-
 import speech_recognition as sr
 from langgraph.checkpoint.mongodb import MongoDBSaver
 import os
 from gtts import gTTS
 from graph import create_chat_graph
-import pyttsx3
+import win32com.client
 MONGODB_URL = "mongodb://admin:admin@localhost:27017"
 config = {
         "configurable":{"thread_id":"15"},
@@ -47,19 +46,21 @@ def main():
                             if text.strip():
                                 speak(text)
 
-engine = pyttsx3.init()  # initialize once (important!)
-engine.setProperty('rate', 160)   # speed (default ~200)
-engine.setProperty('volume', 1.0)
+speaker = win32com.client.Dispatch("SAPI.SpVoice")
+speaker.Rate = -1
+speaker.Volume = 100
 
-voices = engine.getProperty('voices')
-engine.setProperty('voice', voices[1].id)  # try 0 / 1
+voices = speaker.GetVoices()
+if voices.Count > 1:
+    speaker.Voice = voices.Item(1)
+
+
 def speak(text):
     if not isinstance(text, str):
         text = str(text)
     if not text.strip():
         return
 
-    engine.say(text)
-    engine.runAndWait()
+    speaker.Speak(text)
 
 main()
